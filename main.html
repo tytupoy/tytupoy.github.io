@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zhuyin Type</title>
+<style>
+:root{color-scheme:dark;--bg:#323437;--panel:#2c2e31;--dim:#646669;--text:#d1d0c5;--main:#e2b714;--err:#ca4754;--ok:#d1d0c5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){color-scheme:light;--bg:#e1e1e3;--panel:#d4d4d8;--dim:#a0a0a6;--text:#323437;--main:#2b7bb9;--err:#c0392b;--ok:#323437}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Roboto Mono",ui-monospace,Menlo,Consolas,"PingFang TC","Noto Sans TC",monospace}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+h1{font-size:22px;margin:0;color:var(--main);font-weight:600}
+.opts{display:flex;gap:6px;background:var(--panel);padding:6px 10px;border-radius:8px;align-items:center;flex-wrap:wrap}
+.opts button{background:none;border:0;color:var(--dim);font:inherit;font-size:14px;cursor:pointer;padding:4px 8px;border-radius:4px}
+.opts button.on,.opts button:hover{color:var(--main)}
+#stats{margin:36px 0 8px;font-size:28px;color:var(--main);height:36px}
+#box{position:relative;height:208px;overflow:hidden;cursor:text;outline:0}
+#words{display:flex;flex-wrap:wrap;gap:6px 18px;transition:margin .1s}
+.w{display:flex;flex-direction:column;align-items:center;padding:2px 4px}
+.h{font-size:15px;color:var(--dim);line-height:1.2}
+.z{display:flex;font-size:30px;line-height:1.5}
+.c{color:var(--dim);position:relative;min-width:.9ch;text-align:center}
+.c.ok{color:var(--ok)}.c.bad{color:var(--err)}
+.c.cur::after{content:"";position:absolute;left:-1px;top:6px;bottom:6px;width:2px;background:var(--main);animation:b 1s infinite}
+@keyframes b{50%{opacity:0}}
+.c.sp{font-size:20px;opacity:.7}
+#hint{color:var(--dim);font-size:13px;margin:10px 0 18px;text-align:center}
+#kb{display:flex;flex-direction:column;gap:5px;align-items:center;overflow-x:auto;padding-bottom:6px}
+.r{display:flex;gap:5px}
+.k{width:48px;height:52px;flex:none;border-radius:6px;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--dim);line-height:1.15}
+.k b{font-size:20px;color:var(--text);font-weight:500}
+.k.next{background:var(--main)}.k.next,.k.next b{color:var(--bg)}
+.k.sp{width:260px}
+.k.pr{outline:2px solid var(--main)}
+.pt{width:100%;color:var(--dim);font-size:14px;margin-bottom:4px}.br{flex-basis:100%;height:0}
+select{background:var(--bg);color:var(--text);border:0;border-radius:4px;font:inherit;font-size:13px;padding:4px;max-width:170px}
+#res{display:none;text-align:center;padding:30px 0}
+#res .big{font-size:56px;color:var(--main)}#res .l{color:var(--dim);font-size:14px}
+#res .g{display:flex;justify-content:center;gap:40px;flex-wrap:wrap;margin:18px 0}
+.rb{background:var(--panel);color:var(--text);border:0;padding:10px 20px;border-radius:6px;font:inherit;cursor:pointer}
+</style></head><body>
+<div class="wrap">
+<header><h1>注音 zhuyin type</h1>
+<div class="opts"><select id="ps"></select><span style="color:var(--dim);font-size:13px">time</span>
+<button data-t="15">15</button><button data-t="30" class="on">30</button><button data-t="60">60</button>
+<span style="color:var(--dim)">|</span><button id="kbt" class="on">keyboard</button><button id="hz" class="on">漢字</button></div></header>
+<div id="stats">30</div>
+<div id="box" tabindex="0"><div id="words"></div></div>
+<div id="hint">Start typing · <b>Tab</b> / <b>Esc</b> restarts · Space = 1st tone (ˉ) · Backspace to fix</div>
+<div id="res"><div class="g"><div><div class="big" id="rw">0</div><div class="l">wpm</div></div><div><div class="big" id="ra">0%</div><div class="l">accuracy</div></div><div><div class="big" id="rc">0</div><div class="l">correct keys</div></div></div><button class="rb" id="again">try again (Tab)</button></div>
+<div id="kb"></div>
+<div id="hint" style="margin-top:14px">Uses physical key positions (Mac standard Zhuyin layout), so keep your system input on plain English/ABC.</div>
+</div>
+<script>
+// key code -> [latin label, zhuyin]
+const rows=[
+[["Digit1","1","ㄅ"],["Digit2","2","ㄉ"],["Digit3","3","ˇ"],["Digit4","4","ˋ"],["Digit5","5","ㄓ"],["Digit6","6","ˊ"],["Digit7","7","˙"],["Digit8","8","ㄚ"],["Digit9","9","ㄞ"],["Digit0","0","ㄢ"],["Minus","-","ㄦ"]],
+[["KeyQ","Q","ㄆ"],["KeyW","W","ㄊ"],["KeyE","E","ㄍ"],["KeyR","R","ㄐ"],["KeyT","T","ㄔ"],["KeyY","Y","ㄗ"],["KeyU","U","ㄧ"],["KeyI","I","ㄛ"],["KeyO","O","ㄟ"],["KeyP","P","ㄣ"]],
+[["KeyA","A","ㄇ"],["KeyS","S","ㄋ"],["KeyD","D","ㄎ"],["KeyF","F","ㄑ"],["KeyG","G","ㄕ"],["KeyH","H","ㄘ"],["KeyJ","J","ㄨ"],["KeyK","K","ㄜ"],["KeyL","L","ㄠ"],["Semicolon",";","ㄤ"]],
+[["KeyZ","Z","ㄈ"],["KeyX","X","ㄌ"],["KeyC","C","ㄏ"],["KeyV","V","ㄒ"],["KeyB","B","ㄖ"],["KeyN","N","ㄙ"],["KeyM","M","ㄩ"],["Comma",",","ㄝ"],["Period",".","ㄡ"],["Slash","/","ㄥ"]]];
+const sym2code={ˉ:"Space"},code2sym={Space:"ˉ"};
+rows.flat().forEach(([c,l,z])=>{sym2code[z]=c;code2sym[c]=z});
+const W=`你好|ㄋㄧˇ ㄏㄠˇ;謝謝|ㄒㄧㄝˋ ㄒㄧㄝ˙;再見|ㄗㄞˋ ㄐㄧㄢˋ;朋友|ㄆㄥˊ ㄧㄡˇ;學習|ㄒㄩㄝˊ ㄒㄧˊ;中文|ㄓㄨㄥ ㄨㄣˊ;台灣|ㄊㄞˊ ㄨㄢ;今天|ㄐㄧㄣ ㄊㄧㄢ;明天|ㄇㄧㄥˊ ㄊㄧㄢ;喜歡|ㄒㄧˇ ㄏㄨㄢ;吃飯|ㄔ ㄈㄢˋ;水果|ㄕㄨㄟˇ ㄍㄨㄛˇ;電腦|ㄉㄧㄢˋ ㄋㄠˇ;手機|ㄕㄡˇ ㄐㄧ;老師|ㄌㄠˇ ㄕ;學生|ㄒㄩㄝˊ ㄕㄥ;咖啡|ㄎㄚ ㄈㄟ;快樂|ㄎㄨㄞˋ ㄌㄜˋ;工作|ㄍㄨㄥ ㄗㄨㄛˋ;時間|ㄕˊ ㄐㄧㄢ;圖書館|ㄊㄨˊ ㄕㄨ ㄍㄨㄢˇ;對不起|ㄉㄨㄟˋ ㄅㄨˋ ㄑㄧˇ;沒關係|ㄇㄟˊ ㄍㄨㄢ ㄒㄧˋ;我愛你|ㄨㄛˇ ㄞˋ ㄋㄧˇ;好吃|ㄏㄠˇ ㄔ;天氣|ㄊㄧㄢ ㄑㄧˋ;火車|ㄏㄨㄛˇ ㄔㄜ;飛機|ㄈㄟ ㄐㄧ;太陽|ㄊㄞˋ ㄧㄤˊ;月亮|ㄩㄝˋ ㄌㄧㄤˋ;香蕉|ㄒㄧㄤ ㄐㄧㄠ;牛奶|ㄋㄧㄡˊ ㄋㄞˇ;茶|ㄔㄚˊ;書|ㄕㄨ;貓|ㄇㄠ;狗|ㄍㄡˇ;魚|ㄩˊ;山|ㄕㄢ;海|ㄏㄞˇ;很好|ㄏㄣˇ ㄏㄠˇ;大家|ㄉㄚˋ ㄐㄧㄚ;謝謝你|ㄒㄧㄝˋ ㄒㄧㄝ˙ ㄋㄧˇ`.split(";").map(s=>s.split("|"));
+const TONES="ˊˇˋ˙";let t0=0,sel="w";
+const IN=["zh","ch","sh","b","p","m","f","d","t","n","l","g","k","h","j","q","x","r","z","c","s","y","w"];
+const IZ={zh:"ㄓ",ch:"ㄔ",sh:"ㄕ",b:"ㄅ",p:"ㄆ",m:"ㄇ",f:"ㄈ",d:"ㄉ",t:"ㄊ",n:"ㄋ",l:"ㄌ",g:"ㄍ",k:"ㄎ",h:"ㄏ",j:"ㄐ",q:"ㄑ",x:"ㄒ",r:"ㄖ",z:"ㄗ",c:"ㄘ",s:"ㄙ"};
+const FZ={a:"ㄚ",o:"ㄛ",e:"ㄜ",ai:"ㄞ",ei:"ㄟ",ao:"ㄠ",ou:"ㄡ",an:"ㄢ",en:"ㄣ",ang:"ㄤ",eng:"ㄥ",er:"ㄦ",i:"ㄧ",ia:"ㄧㄚ",ie:"ㄧㄝ",iao:"ㄧㄠ",iou:"ㄧㄡ",ian:"ㄧㄢ",in:"ㄧㄣ",iang:"ㄧㄤ",ing:"ㄧㄥ",u:"ㄨ",ua:"ㄨㄚ",uo:"ㄨㄛ",uai:"ㄨㄞ",uei:"ㄨㄟ",uan:"ㄨㄢ",uen:"ㄨㄣ",uang:"ㄨㄤ",ueng:"ㄨㄥ",ong:"ㄨㄥ",ü:"ㄩ",üe:"ㄩㄝ",üan:"ㄩㄢ",ün:"ㄩㄣ",iong:"ㄩㄥ"};
+// pinyin+tone digit (1-5) -> zhuyin
+function py(s){
+ let t=s.slice(-1),tn="";
+ if(/\d/.test(t)){s=s.slice(0,-1);tn={1:"",2:"ˊ",3:"ˇ",4:"ˋ",5:"˙"}[t]}
+ s=s.replace("v","ü");
+ let ini=IN.find(i=>s.startsWith(i))||"",f=s.slice(ini.length);
+ if(ini==="y"){f=f[0]==="i"?f:(f[0]==="u"||f[0]==="ü")?"ü"+f.slice(1):"i"+f;ini=""}
+ else if(ini==="w"){f=f==="u"?f:"u"+f;ini=""}
+ else if("jqx".includes(ini)&&f[0]==="u")f="ü"+f.slice(1);
+ if(ini){if(f==="ui")f="uei";if(f==="un")f="uen";if(f==="iu")f="iou";if(["zh","ch","sh","r","z","c","s"].includes(ini)&&f==="i")f=""}
+ return (IZ[ini]||"")+(FZ[f]||"")+tn;
+}
+W.push(..."學校|xue2 xiao4;老闆|lao3 ban3;醫生|yi1 sheng1;早安|zao3 an1;晚安|wan3 an1;午餐|wu3 can1;晚餐|wan3 can1;米飯|mi3 fan4;麵條|mian4 tiao2;豆腐|dou4 fu5;珍珠奶茶|zhen1 zhu1 nai3 cha2;夜市|ye4 shi4;捷運|jie2 yun4;公車|gong1 che1;高鐵|gao1 tie3;機場|ji1 chang3;旅行|lv3 xing2;照片|zhao4 pian4;音樂|yin1 yue4;電影|dian4 ying3;書店|shu1 dian4;家人|jia1 ren2;媽媽|ma1 ma5;爸爸|ba4 ba5;哥哥|ge1 ge5;姐姐|jie3 jie5;弟弟|di4 di5;妹妹|mei4 mei5;孩子|hai2 zi5;今年|jin1 nian2;去年|qu4 nian2;春天|chun1 tian1;夏天|xia4 tian1;秋天|qiu1 tian1;冬天|dong1 tian1;下雨|xia4 yu3;颱風|tai2 feng1;溫暖|wen1 nuan3;安靜|an1 jing4;熱鬧|re4 nao5;努力|nu3 li4;加油|jia1 you2;開心|kai1 xin1;難過|nan2 guo4;可愛|ke3 ai4;聰明|cong1 ming5;問題|wen4 ti2;答案|da2 an4;練習|lian4 xi2;打字|da3 zi4;鍵盤|jian4 pan2;速度|su4 du4;準確|zhun3 que4;成功|cheng2 gong1;夢想|meng4 xiang3;生活|sheng1 huo2;世界|shi4 jie4;歷史|li4 shi3;文化|wen2 hua4;故事|gu4 shi5".split(";").map(s=>{const[h,p]=s.split("|");return[h,p.split(" ").map(py).join(" ")]}));
+const POEMS=[
+["靜夜思","李白","床前明月光/疑是地上霜/舉頭望明月/低頭思故鄉","chuang2 qian2 ming2 yue4 guang1/yi2 shi4 di4 shang4 shuang1/ju3 tou2 wang4 ming2 yue4/di1 tou2 si1 gu4 xiang1"],
+["春曉","孟浩然","春眠不覺曉/處處聞啼鳥/夜來風雨聲/花落知多少","chun1 mian2 bu4 jue2 xiao3/chu4 chu4 wen2 ti2 niao3/ye4 lai2 feng1 yu3 sheng1/hua1 luo4 zhi1 duo1 shao3"],
+["登鸛雀樓","王之渙","白日依山盡/黃河入海流/欲窮千里目/更上一層樓","bai2 ri4 yi1 shan1 jin4/huang2 he2 ru4 hai3 liu2/yu4 qiong2 qian1 li3 mu4/geng4 shang4 yi1 ceng2 lou2"],
+["相思","王維","紅豆生南國/春來發幾枝/願君多採擷/此物最相思","hong2 dou4 sheng1 nan2 guo2/chun1 lai2 fa1 ji3 zhi1/yuan4 jun1 duo1 cai3 xie2/ci3 wu4 zui4 xiang1 si1"],
+["鹿柴","王維","空山不見人/但聞人語響/返景入深林/復照青苔上","kong1 shan1 bu4 jian4 ren2/dan4 wen2 ren2 yu3 xiang3/fan3 jing3 ru4 shen1 lin2/fu4 zhao4 qing1 tai2 shang4"],
+["詠鵝","駱賓王","鵝鵝鵝/曲項向天歌/白毛浮綠水/紅掌撥清波","e2 e2 e2/qu1 xiang4 xiang4 tian1 ge1/bai2 mao2 fu2 lv4 shui3/hong2 zhang3 bo1 qing1 bo1"],
+["江雪","柳宗元","千山鳥飛絕/萬徑人蹤滅/孤舟蓑笠翁/獨釣寒江雪","qian1 shan1 niao3 fei1 jue2/wan4 jing4 ren2 zong1 mie4/gu1 zhou1 suo1 li4 weng1/du2 diao4 han2 jiang1 xue3"],
+["憫農","李紳","鋤禾日當午/汗滴禾下土/誰知盤中飧/粒粒皆辛苦","chu2 he2 ri4 dang1 wu3/han4 di1 he2 xia4 tu3/shui2 zhi1 pan2 zhong1 sun1/li4 li4 jie1 xin1 ku3"],
+["登樂遊原","李商隱","向晚意不適/驅車登古原/夕陽無限好/只是近黃昏","xiang4 wan3 yi4 bu4 shi4/qu1 che1 deng1 gu3 yuan2/xi1 yang2 wu2 xian4 hao3/zhi3 shi4 jin4 huang2 hun1"],
+["遊子吟","孟郊","慈母手中線/遊子身上衣/臨行密密縫/意恐遲遲歸/誰言寸草心/報得三春暉","ci2 mu3 shou3 zhong1 xian4/you2 zi3 shen1 shang4 yi1/lin2 xing2 mi4 mi4 feng2/yi4 kong3 chi2 chi2 gui1/shui2 yan2 cun4 cao3 xin1/bao4 de2 san1 chun1 hui1"],
+["楓橋夜泊","張繼","月落烏啼霜滿天/江楓漁火對愁眠/姑蘇城外寒山寺/夜半鐘聲到客船","yue4 luo4 wu1 ti2 shuang1 man3 tian1/jiang1 feng1 yu2 huo3 dui4 chou2 mian2/gu1 su1 cheng2 wai4 han2 shan1 si4/ye4 ban4 zhong1 sheng1 dao4 ke4 chuan2"],
+["早發白帝城","李白","朝辭白帝彩雲間/千里江陵一日還/兩岸猿聲啼不住/輕舟已過萬重山","zhao1 ci2 bai2 di4 cai3 yun2 jian1/qian1 li3 jiang1 ling2 yi1 ri4 huan2/liang3 an4 yuan2 sheng1 ti2 bu4 zhu4/qing1 zhou1 yi3 guo4 wan4 chong2 shan1"]
+];
+function buildPoem(p){
+ const wEl=$("words");wEl.innerHTML="";toks=[];
+ const t=document.createElement("div");t.className="pt";t.textContent=p[0]+" · "+p[1];wEl.appendChild(t);
+ const pl=p[3].split("/");
+ p[2].split("/").forEach((line,li)=>{
+  const ps=pl[li].split(" ");
+  [...line].forEach((ch,i)=>{
+   const w=document.createElement("div");w.className="w";
+   const hh=document.createElement("div");hh.className="h";hh.textContent=ch;hh.style.display=showHz?"":"none";
+   const z=document.createElement("div");z.className="z";
+   const arr=[...py(ps[i])];if(!TONES.includes(arr[arr.length-1]))arr.push("ˉ");
+   arr.forEach(s=>{const c=document.createElement("span");c.className="c"+(s==="ˉ"?" sp":"");c.textContent=s;z.appendChild(c);toks.push({s,el:c,w})});
+   w.append(hh,z);wEl.appendChild(w)});
+  const br=document.createElement("div");br.className="br";wEl.appendChild(br)});
+ mark();
+}
+function build(){
+ if(sel==="w")return build0();
+ buildPoem(sel==="r"?POEMS[Math.floor(Math.random()*POEMS.length)]:POEMS[+sel]);
+}
+const $=id=>document.getElementById(id);
+let T=30,left=T,timer=null,started=false,done=false,toks=[],pos=0,correct=0,total=0,showHz=true;
+function build0(){
+  const wEl=$("words");wEl.innerHTML="";toks=[];
+  for(let i=0;i<160;i++){
+    const [h,zs]=W[Math.floor(Math.random()*W.length)];
+    const w=document.createElement("div");w.className="w";
+    const hh=document.createElement("div");hh.className="h";hh.textContent=h;hh.style.display=showHz?"":"none";
+    const z=document.createElement("div");z.className="z";
+    zs.split(" ").forEach(syl=>{
+      const arr=[...syl];if(!TONES.includes(arr[arr.length-1]))arr.push("ˉ");
+      arr.forEach(s=>{const c=document.createElement("span");c.className="c"+(s==="ˉ"?" sp":"");c.textContent=s;z.appendChild(c);toks.push({s,el:c,w})});
+    });
+    w.append(hh,z);wEl.appendChild(w);
+  }
+  mark();
+}
+function mark(){
+  document.querySelectorAll(".c.cur").forEach(e=>e.classList.remove("cur"));
+  if(toks[pos]){toks[pos].el.classList.add("cur");
+    const w=toks[pos].w,box=$("box"),wd=$("words");
+    wd.style.marginTop="0px";const lineH=w.offsetHeight+6;let top=w.offsetTop;
+    wd.style.marginTop=(top>lineH?-(top-lineH):0)+"px";}
+  hl();
+}
+function hl(){
+  document.querySelectorAll(".k.next").forEach(e=>e.classList.remove("next"));
+  const t=toks[pos];if(!t)return;const k=document.querySelector('[data-c="'+sym2code[t.s]+'"]');if(k)k.classList.add("next");
+}
+function kb(){
+  const el=$("kb");el.innerHTML="";
+  rows.forEach((r,i)=>{const d=document.createElement("div");d.className="r";d.style.marginLeft=[0,24,40,60][i]+"px";
+    r.forEach(([c,l,z])=>{const k=document.createElement("div");k.className="k";k.dataset.c=c;k.innerHTML="<b>"+z+"</b><span>"+l+"</span>";d.appendChild(k)});el.appendChild(d)});
+  const d=document.createElement("div");d.className="r";const s=document.createElement("div");s.className="k sp";s.dataset.c="Space";s.innerHTML="<b>ˉ</b><span>space · 1st tone</span>";d.appendChild(s);el.appendChild(d);
+}
+function stats(){$("stats").textContent=started?left:(sel==="w"?T:0)}
+function start(){
+  started=true;t0=Date.now();
+  timer=setInterval(()=>{if(sel!=="w"){left=Math.floor((Date.now()-t0)/1000);stats();return}left=Math.max(0,T-Math.floor((Date.now()-t0)/1000));stats();if(left<=0)finish()},200);
+}
+function finish(){
+  if(done)return;done=true;clearInterval(timer);
+  const mins=(sel==="w"?T:Math.max(1,(Date.now()-t0)/1000))/60;$("rw").textContent=Math.round(correct/5/mins);
+  $("ra").textContent=total?Math.round(correct/total*100)+"%":"0%";$("rc").textContent=correct;
+  $("box").style.display="none";$("stats").style.display="none";$("res").style.display="block";
+}
+function reset(){
+  clearInterval(timer);started=false;done=false;pos=0;correct=0;total=0;left=T;
+  $("box").style.display="";$("stats").style.display="";$("res").style.display="none";$("words").style.marginTop="0";
+  build();stats();
+}
+window.addEventListener("keydown",e=>{
+  if(e.key==="Tab"||e.key==="Escape"){e.preventDefault();reset();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const kel=document.querySelector('[data-c="'+e.code+'"]');if(kel)kel.classList.add("pr");
+  if(done)return;
+  if(e.code==="Backspace"){e.preventDefault();if(pos>0){pos--;const t=toks[pos];if(t.el.classList.contains("ok")){correct--}total--;t.el.classList.remove("ok","bad");mark()}return}
+  const sym=code2sym[e.code];if(!sym)return;
+  e.preventDefault();
+  if(!started)start();
+  const t=toks[pos];if(!t)return;
+  total++;
+  if(t.s===sym){t.el.classList.add("ok");correct++}else t.el.classList.add("bad");
+  pos++;mark();
+  if(pos>=toks.length)finish();
+});
+window.addEventListener("keyup",e=>{const k=document.querySelector('[data-c="'+e.code+'"]');if(k)k.classList.remove("pr")});
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-t]").forEach(x=>x.classList.remove("on"));b.classList.add("on");T=+b.dataset.t;reset()});
+$("kbt").onclick=e=>{e.target.classList.toggle("on");$("kb").style.display=e.target.classList.contains("on")?"":"none"};
+$("hz").onclick=e=>{e.target.classList.toggle("on");showHz=e.target.classList.contains("on");document.querySelectorAll(".h").forEach(h=>h.style.display=showHz?"":"none")};
+$("again").onclick=reset;
+const ps=$("ps");ps.innerHTML='<option value="w">random words</option><option value="r">random poem</option>'+POEMS.map((p,i)=>`<option value="${i}">${p[0]} · ${p[1]}</option>`).join("");
+ps.onchange=()=>{sel=ps.value;ps.blur();reset()};
+kb();reset();
+</script></body></html>
