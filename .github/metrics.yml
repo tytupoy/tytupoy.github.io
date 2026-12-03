@@ -12,7 +12,7 @@ jobs:
         with:
           token: ${{ secrets.METRICS_TOKEN }}
           committer_token: ${{ secrets.METRICS_COMMITTER_TOKEN }}
-          user: j3oe
+          user: tytupoy
           template: terminal
           base: header, activity, community, repositories, metadata
           config_timezone: America/Los_Angeles
